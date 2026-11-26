@@ -292,16 +292,40 @@ void NetworkMapLink::updateDciList(CountingHashSet<uint32_t>& dciSet, bool addIt
       nxlog_debug_tag(_T("netmap"), 6, _T("NetworkMapLink::getDciList(%d): Failed to load json (%hs)"), m_id, error.text);
       return;
    }
-   void *it = json_object_iter(json_object_get(json, "dciList"));
-   while(it != nullptr)
+   json_t *dciList = json_object_get(json, "dciList");
+
+   if (json_is_object(dciList))
    {
-      json_t *value = json_object_iter_value(it);
-      uint32_t id = json_object_get_uint32(value, "dciId", 0);
-      if (addItems)
-         dciSet.put(id);
-      else
-         dciSet.remove(id);
-      it = json_object_iter_next(json, it);
+      void *it = json_object_iter(json_object_get(json, "dciList"));
+      while(it != nullptr)
+      {
+         json_t *value = json_object_iter_value(it);
+         uint32_t id = json_object_get_uint32(value, "dciId", 0);
+         if (addItems)
+            dciSet.put(id);
+         else
+            dciSet.remove(id);
+         it = json_object_iter_next(json, it);
+      }
+   }else if(json_is_array(dciList))
+   {
+      size_t index;
+      json_t *value;
+
+      json_array_foreach(dciList, index, value)
+      {
+         uint32_t id = json_object_get_uint32(value, "dciId", 0);
+         if (addItems)
+            dciSet.put(id);
+         else
+            dciSet.remove(id);
+      }
+   }
+   else if (dciList != nullptr)
+   {
+      nxlog_debug_tag(_T("netmap"), 4,
+         _T("NetworkMapLink::updateDciList(%u): unexpected dciList JSON type %d"),
+         m_id, json_typeof(dciList));
    }
    json_decref(json);
 }
